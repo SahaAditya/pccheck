@@ -1,0 +1,37 @@
+name: Build and test on Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build the window
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+      - name: Add the icon
+        shell: bash
+        run: windres app.rc -O coff -o rsrc_windows_amd64.syso
+      - name: Test
+        run: go test -v ./...
+      - name: Build PC Check.exe
+        run: go build -trimpath -ldflags "-H windowsgui" -o "out/PC Check.exe" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PC Check
+          path: out/PC Check.exe
