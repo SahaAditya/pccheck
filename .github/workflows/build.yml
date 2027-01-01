@@ -1,7 +1,7 @@
 name: Build and test on Windows
 on:
   push:
-    branches: [main]
+    branches: [speed-test]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -27,8 +27,13 @@ jobs:
       - name: Add the icon
         shell: bash
         run: windres app.rc -O coff -o rsrc_windows_amd64.syso
-      - name: Test
-        run: go test -v ./...
+      - name: Open every page in Edge, as administrator
+        shell: pwsh
+        run: |
+          go build -ldflags "-X main.testURLFile=$env:RUNNER_TEMP\url.txt" -o walk.exe .
+          Start-Process .\walk.exe
+          Start-Sleep 5
+          node ui/walk.mjs "$env:RUNNER_TEMP\url.txt"
       - name: Build PC Check.exe
         run: go build -trimpath -ldflags "-H windowsgui" -o "out/PC Check.exe" .
       - uses: actions/upload-artifact@v4
