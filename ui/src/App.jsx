@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {Component, useCallback, useEffect, useRef, useState} from 'react';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {SideNav, SideNavHeading, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
 import {Badge} from '@astryxdesign/core/Badge';
@@ -17,6 +17,19 @@ import {CleanUp, FindFiles} from './Files';
 
 const pages = [['overview', 'Overview'], ['security', 'Security'], ['speed', 'Speed'], ['clean', 'Clean up'], ['files', 'Find files']];
 
+const lists = ['security', 'speed', 'limits', 'groups', 'startups'];
+const tidy = r => ({...r, ...Object.fromEntries(lists.map(k => [k, r[k] ?? []]))});
+
+// If one page fails, say so there instead of leaving the whole window blank.
+class PageGuard extends Component {
+  state = {error: null};
+  static getDerivedStateFromError(error) { return {error}; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <Banner status="error" title="This page couldn't be shown" description={`The other pages still work. Error: ${this.state.error.message}`} />;
+  }
+}
+
 export function App() {
   const [page, setPage] = useState('overview');
   const [state, setState] = useState({running: true, step: 'Starting', progress: 0, mode: 'quick'});
@@ -31,7 +44,7 @@ export function App() {
       const s = await get('/state', {seq: seq.current});
       misses.current = 0;
       setState(s);
-      if (s.report && s.seq !== seq.current) { seq.current = s.seq; setReport(s.report); }
+      if (s.report && s.seq !== seq.current) { seq.current = s.seq; setReport(tidy(s.report)); }
       timer.current = setTimeout(tick, s.running ? 700 : 4000);
     } catch {
       if (++misses.current > 3) return setGone('PC Check has closed. Open the program again to continue.');
@@ -73,7 +86,7 @@ export function App() {
   const checks = page === 'overview' || page === 'security' || page === 'speed';
   return (
     <AppShell sideNav={nav} contentPadding={6}>
-      <VStack gap={6} maxWidth={1040} style={{marginInline: 'auto'}}>
+      <PageGuard key={page}><VStack gap={6} maxWidth={1040} style={{marginInline: 'auto'}}>
         {checks && <>
           <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
             <VStack gap={1}>
@@ -101,7 +114,7 @@ export function App() {
         </>}
         {page === 'clean' && <CleanUp />}
         {page === 'files' && <FindFiles />}
-      </VStack>
+      </VStack></PageGuard>
     </AppShell>
   );
 }

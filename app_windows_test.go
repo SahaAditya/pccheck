@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -221,5 +222,13 @@ func TestListing(t *testing.T) {
 	t.Logf("search took %v, %d found", time.Since(at), r.Count)
 	if r.Count == 0 {
 		t.Error("notepad.exe not found")
+	}
+}
+
+// As administrator everything may be readable, which leaves some lists empty. The window needs lists, not null.
+func TestEmptyReport(t *testing.T) {
+	b, err := json.Marshal(report(&Snapshot{Admin: true, TasksRead: true, DNSRead: true, ExclRead: true, Procs: []Proc{{PID: 9, Name: "a.exe", Cmd: "a"}}}, "quick"))
+	if err != nil || strings.Contains(string(b), "null") {
+		t.Error(string(b), err)
 	}
 }

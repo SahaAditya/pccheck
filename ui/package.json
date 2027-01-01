@@ -3,7 +3,10 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "scripts": { "build": "vite build", "dev": "vite" },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
   "dependencies": {
     "@astryxdesign/core": "0.7.36",
     "@astryxdesign/theme-stone": "0.7.36",
@@ -14,6 +17,7 @@
   "devDependencies": {
     "@astryxdesign/cli": "0.7.36",
     "@vitejs/plugin-react": "6.4.0",
+    "playwright-core": "1.66.1",
     "vite": "8.4.6",
     "vite-plugin-singlefile": "2.3.4"
   }

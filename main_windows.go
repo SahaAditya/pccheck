@@ -114,7 +114,7 @@ func report(s *Snapshot, mode string) map[string]any {
 	if speed == nil {
 		speed = []Finding{}
 	}
-	var limits []string
+	limits := []string{} // an empty list, never null: as administrator there may be nothing to put in it
 	cmds := 0
 	for _, p := range s.Procs {
 		if p.Cmd != "" {
@@ -139,8 +139,15 @@ func report(s *Snapshot, mode string) map[string]any {
 	if s.AV < 0 {
 		limits = append(limits, "Whether virus protection is on")
 	}
+	gs := groups(s.Procs)
+	if gs == nil {
+		gs = []group{}
+	}
+	if s.Startups == nil {
+		s.Startups = []Startup{}
+	}
 	return map[string]any{"security": sec, "speed": speed, "limits": limits, "mode": mode, "time": time.Now().Format("2 Jan 2006, 15:04"),
-		"seconds": s.Seconds, "admin": s.Admin, "groups": groups(s.Procs), "startups": s.Startups, "procCount": len(s.Procs), "connCount": len(s.Conns), "taskCount": len(s.Tasks),
+		"seconds": s.Seconds, "admin": s.Admin, "groups": gs, "startups": s.Startups, "procCount": len(s.Procs), "connCount": len(s.Conns), "taskCount": len(s.Tasks),
 		"mem": s.MemPct, "ram": s.RAMGB, "cpu": s.CPUPct, "cpuName": s.CPUName, "model": s.Model, "os": s.OS, "diskFree": s.DiskFreeGB, "diskTotal": s.DiskTotalGB,
 		"power": s.PowerMode, "battery": s.BatteryPct, "onBattery": s.OnBattery, "uptime": s.UptimeHours}
 }
@@ -367,9 +374,13 @@ func main() {
 		go openWindow(u)
 	}
 	go func() { // quit when the window is closed
+		quiet, last := 0, int64(0) // counted in ticks, so time asleep doesn't close the app
 		for range time.Tick(time.Second) {
-			now := time.Now().Unix()
-			if lv := a.leaving.Load(); lv > 0 && now-lv > 5 || now-a.beat.Load() > 180 {
+			if b := a.beat.Load(); b != last {
+				quiet, last = 0, b
+			}
+			quiet++
+			if lv := a.leaving.Load(); lv > 0 && time.Now().Unix()-lv > 5 || quiet > 1800 {
 				os.Exit(0)
 			}
 		}
