@@ -104,7 +104,7 @@ func TestDelete(t *testing.T) {
 	bin, gone, changed, open, app := w("to the bin ä.txt"), w("for good.txt"), w("changed.txt"), w("open.txt"), w(`.tool\app.txt`)
 	exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(d, "link"), os.Getenv("SystemRoot")).Run()
 	var s store
-	s.build([]string{d})
+	s.build([]string{d}, true)
 	if len(s.x.files) != 5 {
 		t.Fatalf("expected 5 files (and no followed link), got %d", len(s.x.files))
 	}
@@ -156,7 +156,7 @@ func TestDelete(t *testing.T) {
 		t.Error("an old list must be refused")
 	}
 	var sys store
-	sys.build([]string{os.Getenv("SystemRoot") + `\System32\drivers\etc`})
+	sys.build([]string{os.Getenv("SystemRoot") + `\System32\drivers\etc`}, true)
 	for i := range sys.x.files {
 		if r, _ := sys.deleteFiles(sys.x.gen, []int{i}, false); r.Done != 0 {
 			t.Fatal("deleted a Windows file")
@@ -193,13 +193,29 @@ func TestSweep(t *testing.T) {
 	}
 }
 
-func TestWholeDisk(t *testing.T) {
-	var s store
-	s.build(fixedDrives())
-	t.Logf("%d files in %d folders, listed in %v", len(s.x.files), len(s.x.dirs), s.x.took)
-	if len(s.x.files) < 50000 {
-		t.Error("too few files")
+func TestShortcut(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "a.lnk")
+	out, err := exec.Command("powershell", "-NoProfile", "-Command", "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('"+p+"'); $s.TargetPath=$env:SystemRoot+'\\System32\\cmd.exe'; $s.Arguments='/c echo hello'; $s.Description='x'; $s.Save()").CombinedOutput()
+	if err != nil {
+		t.Fatal(string(out))
 	}
+	b, _ := os.ReadFile(p)
+	if target, args := parseShortcut(b); !strings.EqualFold(target, os.Getenv("SystemRoot")+`\System32\cmd.exe`) || args != "/c echo hello" {
+		t.Errorf("%q %q", target, args)
+	}
+}
+
+func TestListing(t *testing.T) {
+	var s store
+	s.build(fixedDrives(), false)
+	t.Logf("own files: %d in %d folders, listed in %v", len(s.x.files), len(s.x.dirs), s.x.took)
+	for _, f := range s.x.files[:min(len(s.x.files), 200000)] {
+		if f.class == AppData {
+			t.Fatal("app folders should be skipped")
+		}
+	}
+	s.build([]string{os.Getenv("SystemRoot") + `\System32`}, true)
+	t.Logf("System32: %d in %d folders, listed in %v", len(s.x.files), len(s.x.dirs), s.x.took)
 	at := time.Now()
 	r := s.x.search(Query{Kind: -1, Text: "notepad.exe", Limit: 100})
 	t.Logf("search took %v, %d found", time.Since(at), r.Count)

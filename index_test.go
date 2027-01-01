@@ -54,7 +54,10 @@ func fakeDisk(p string, add func(entry)) {
 
 func TestIndex(t *testing.T) {
 	var n atomic.Int64
-	x := buildIndex([]string{`C:\`}, me, fakeDisk, &n)
+	if y := buildIndex([]string{`C:\`}, false, me, fakeDisk, new(atomic.Int64)); len(y.files) != 6 {
+		t.Fatal("quick list", len(y.files)) // everything except big.dll
+	}
+	x := buildIndex([]string{`C:\`}, true, me, fakeDisk, &n)
 	if len(x.files) != 7 || n.Load() != 7 {
 		t.Fatal(len(x.files), n.Load())
 	}

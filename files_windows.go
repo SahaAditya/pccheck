@@ -125,7 +125,7 @@ type store struct {
 	count    atomic.Int64
 }
 
-func (s *store) build(roots []string) {
+func (s *store) build(roots []string, all bool) {
 	s.mu.Lock()
 	if s.building {
 		s.mu.Unlock()
@@ -134,7 +134,7 @@ func (s *store) build(roots []string) {
 	s.building = true
 	s.count.Store(0)
 	s.mu.Unlock()
-	x := buildIndex(roots, myPlaces(), listDir, &s.count)
+	x := buildIndex(roots, all, myPlaces(), listDir, &s.count)
 	s.mu.Lock()
 	s.x, s.building = x, false
 	s.mu.Unlock()
@@ -455,7 +455,7 @@ func cleanList() []CleanItem {
 		if t.exe != "" && on[t.exe] {
 			c.Blocked = "Close " + t.app + " first, including in the corner of the taskbar, then press Refresh."
 		}
-		if c.Files > 0 {
+		if c.Size >= 1<<20 {
 			out = append(out, c)
 		}
 	}

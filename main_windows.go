@@ -304,13 +304,13 @@ func main() {
 		a.files.mu.Lock()
 		x, b := a.files.x, a.files.building
 		a.files.mu.Unlock()
-		if r.Method == "POST" && !b && (x == nil || r.URL.Query().Get("again") != "") {
-			go a.files.build(fixedDrives())
+		if r.Method == "POST" && !b && (x == nil || r.URL.Query().Get("again") != "" || r.URL.Query().Get("all") != "" && !x.all) {
+			go a.files.build(fixedDrives(), r.URL.Query().Get("all") != "" || x != nil && x.all)
 			b = true
 		}
 		m := map[string]any{"building": b, "count": a.files.count.Load(), "ready": x != nil, "opens": opensRecorded()}
 		if x != nil {
-			m["files"], m["seconds"], m["built"] = len(x.files), x.took.Seconds(), x.built.Unix()
+			m["files"], m["seconds"], m["built"], m["all"] = len(x.files), x.took.Seconds(), x.built.UnixMilli(), x.all
 		}
 		reply(w, m)
 	}))

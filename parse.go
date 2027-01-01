@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/binary"
 	"html"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 )
 
 var (
@@ -65,4 +67,64 @@ func hostLines(s string) []string {
 		}
 	}
 	return out
+}
+
+// parseShortcut reads the program and its settings out of a Windows .lnk file. It returns "" if it can't.
+func parseShortcut(b []byte) (target, args string) {
+	defer func() {
+		if recover() != nil { // a damaged shortcut
+			target, args = "", ""
+		}
+	}()
+	u16 := func(i int) int { return int(binary.LittleEndian.Uint16(b[i:])) }
+	u32 := func(i int) int { return int(binary.LittleEndian.Uint32(b[i:])) }
+	if u32(0) != 0x4c {
+		return
+	}
+	flags, at := u32(20), 0x4c
+	if flags&1 != 0 {
+		at += 2 + u16(at)
+	}
+	wide := func(i int) string {
+		var u []uint16
+		for ; u16(i) != 0; i += 2 {
+			u = append(u, binary.LittleEndian.Uint16(b[i:]))
+		}
+		return string(utf16.Decode(u))
+	}
+	if flags&2 != 0 {
+		if u32(at+8)&1 != 0 {
+			if u32(at+4) >= 0x24 {
+				target = wide(at+u32(at+28)) + wide(at+u32(at+32))
+			} else {
+				thin := func(i int) string { return string(b[i : i+strings.IndexByte(string(b[i:]), 0)]) }
+				target = thin(at+u32(at+16)) + thin(at+u32(at+24))
+			}
+		}
+		at += u32(at)
+	}
+	for bit := 4; bit <= 32; bit <<= 1 { // name, relative path, folder, settings
+		if flags&bit == 0 {
+			continue
+		}
+		n := u16(at)
+		at += 2
+		size := n
+		if flags&128 != 0 {
+			size *= 2
+		}
+		if bit == 32 {
+			if flags&128 == 0 {
+				args = string(b[at : at+n])
+			} else {
+				u := make([]uint16, n)
+				for i := range u {
+					u[i] = binary.LittleEndian.Uint16(b[at+i*2:])
+				}
+				args = string(utf16.Decode(u))
+			}
+		}
+		at += size
+	}
+	return
 }

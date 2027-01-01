@@ -418,7 +418,17 @@ func startups() []Startup {
 				continue
 			}
 			p := filepath.Join(f.dir, e.Name())
-			out = append(out, Startup{Name: strings.TrimSuffix(e.Name(), ".lnk"), Command: p, Where: "the Startup folder", Path: p, Enabled: approved(f.root, "StartupFolder", e.Name())})
+			s := Startup{Name: strings.TrimSuffix(e.Name(), ".lnk"), Command: p, Where: "the Startup folder", Path: p, Enabled: approved(f.root, "StartupFolder", e.Name())}
+			if low(filepath.Ext(p)) == ".lnk" { // look at what the shortcut opens, not at the shortcut
+				b, _ := os.ReadFile(p)
+				target, args := parseShortcut(b)
+				if target == "" {
+					s.Sig = "unknown"
+				} else {
+					s.Path, s.Command = target, strings.TrimSpace(target+" "+args)
+				}
+			}
+			out = append(out, s)
 		}
 	}
 	// Microsoft Store apps

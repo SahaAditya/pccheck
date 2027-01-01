@@ -29,12 +29,12 @@ function useIndex() {
     if (s) setIx(s);
     if (!s || s.building) t.current = setTimeout(poll, 500);
   }, []);
-  const start = useCallback(async again => { await post('/index', again ? {again: 1} : {}); setIx(s => ({...s, building: true, count: 0})); poll(); }, [poll]);
-  useEffect(() => { start(false); return () => clearTimeout(t.current); }, [start]);
+  const start = useCallback(async q => { await post('/index', q); setIx(s => ({...s, building: true, count: 0})); poll(); }, [poll]);
+  useEffect(() => { start({}); return () => clearTimeout(t.current); }, [start]);
   return [ix, start];
 }
 
-const Building = ({n}) => <Card><VStack gap={2}><ProgressBar label="Listing the files on this PC" isIndeterminate /><Text type="supporting" hasTabularNumbers>{count(n, 'file')} so far. This is only needed once each time you open PC Check.</Text></VStack></Card>;
+const Building = ({n, all}) => <Card><VStack gap={2}><ProgressBar label={all ? 'Listing every file on this PC' : 'Listing your files'} isIndeterminate /><Text type="supporting" hasTabularNumbers>{count(n, 'file')} so far. {all ? 'The whole PC can take a few minutes. After that, searching is instant.' : 'This is only needed once each time you open PC Check.'}</Text></VStack></Card>;
 
 function FileTable({query, built, usedLabel, empty}) {
   const toast = useToast();
@@ -110,21 +110,22 @@ const sorts = [['size', 'Largest first'], ['new', 'Newest first'], ['old', 'Olde
 export function FindFiles() {
   const [ix, start] = useIndex();
   const [text, setText] = useState(''), [kind, setKind] = useState('any'), [min, setMin] = useState('0'), [sort, setSort] = useState('size'), [where, setWhere] = useState('mine');
+  const look = v => { setWhere(v); if (v === 'all' && !ix.all) start({all: 1}); };
   const query = {q: text, kind, min, sort, ...(where === 'all' && {all: 1})};
   return (
     <>
       <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
         <VStack gap={1}><Heading level={1}>Find files</Heading>{ix.ready && !ix.building && <Text type="supporting">{count(ix.files, 'file')} listed in {ix.seconds < 1 ? 'under a second' : count(Math.round(ix.seconds), 'second')}.</Text>}</VStack>
-        <Button label="Refresh the list" isDisabled={ix.building} onClick={() => start(true)} />
+        <Button label="Refresh the list" isDisabled={ix.building} onClick={() => start({again: 1})} />
       </HStack>
-      {ix.building ? <Building n={ix.count} /> : <>
+      {ix.building ? <Building n={ix.count} all={where === 'all'} /> : <>
         <VStack gap={3}>
           <TextInput label="Search by name" type="search" size="lg" startIcon="search" placeholder="Part of a name, or an ending such as .mp4" value={text} onChange={setText} hasClear hasAutoFocus />
           <HStack gap={3} vAlign="end" wrap="wrap">
             <Selector label="Type" options={kinds} value={kind} onChange={setKind} width={200} />
             <Selector label="Size" options={sizes} value={min} onChange={setMin} width={150} />
             <Selector label="Order" options={sorts} value={sort} onChange={setSort} width={160} />
-            <SegmentedControl label="Where to look" value={where} onChange={setWhere}><SegmentedControlItem value="mine" label="My files" /><SegmentedControlItem value="all" label="Whole PC" /></SegmentedControl>
+            <SegmentedControl label="Where to look" value={where} onChange={look}><SegmentedControlItem value="mine" label="My files" /><SegmentedControlItem value="all" label="Whole PC" /></SegmentedControl>
           </HStack>
           {where === 'all' && <Text type="supporting">Protected files belong to Windows, installed programs or other people. You can see them, but PC Check won't delete them.</Text>}
         </VStack>

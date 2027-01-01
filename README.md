@@ -14,7 +14,7 @@ It's one `.exe` file with nothing to install. Everything runs on your own PC.
 | **Security** | Signs of crypto miners, disguised programs, suspicious startup items and switched-off protection |
 | **Speed** | Suggestions, what's using your PC, and what starts when you sign in |
 | **Clean up** | Clears temporary files, app caches and the Edge and Chrome caches, empties the Recycle Bin, and lists large files you haven't used for months |
-| **Find files** | Lists every file once, then searches by name straight from memory. Sort by largest, filter by type and size, and delete |
+| **Find files** | Lists your files once, then searches by name straight from memory. Choose **Whole PC** to include Windows and programs, which takes longer to list. Sort by largest, filter by type and size, and delete |
 
 ![Clean up page](docs/clean-up.png)
 

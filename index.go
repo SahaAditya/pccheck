@@ -46,6 +46,7 @@ type Index struct {
 	dirs  []dirEnt
 	files []fileEnt
 	gen   int64
+	all   bool // the whole PC, not only the user's own folders
 	built time.Time
 	took  time.Duration
 }
@@ -116,6 +117,9 @@ func (pl places) classify(dir string) (Class, bool) {
 	return Yours, one
 }
 
+// leadsHome: C:\Users is protected itself, but the user's own folder is inside it.
+func leadsHome(dir string) bool { return len(dir) > 2 && low(dir[2:]) == `\users` }
+
 // ---------- kinds of file ----------
 
 var kindNames = []string{"other", "video", "image", "audio", "document", "archive", "installer"}
@@ -156,9 +160,13 @@ type entry struct {
 	mod, used uint32
 }
 
-func buildIndex(roots []string, pl places, list func(string, func(entry)), count *atomic.Int64) *Index {
+// indexWorkers is how many folders are read at the same time. Most of the time is spent waiting for the disk.
+var indexWorkers = 64
+
+// buildIndex lists the files. Unless all is set, it skips Windows, programs, app folders and other people's files, which is much quicker.
+func buildIndex(roots []string, all bool, pl places, list func(string, func(entry)), count *atomic.Int64) *Index {
 	t := time.Now()
-	x := &Index{gen: t.UnixNano()}
+	x := &Index{gen: t.UnixNano(), all: all}
 	type job struct {
 		id    int32
 		path  string
@@ -175,7 +183,7 @@ func buildIndex(roots []string, pl places, list func(string, func(entry)), count
 		x.dirs = append(x.dirs, dirEnt{-1, r, c, o})
 		stack = append(stack, job{int32(len(x.dirs) - 1), r, c, o})
 	}
-	workers := min(16, max(4, runtime.NumCPU()*2))
+	workers := indexWorkers
 	parts := make([][]fileEnt, workers)
 	var wg sync.WaitGroup
 	for w := range workers {
@@ -220,15 +228,19 @@ func buildIndex(roots []string, pl places, list func(string, func(entry)), count
 					files = append(files, f)
 				})
 				count.Add(int64(len(files) - n))
-				next := make([]job, len(subs))
-				for i, s := range subs {
+				next := make([]job, 0, len(subs))
+				names := make([]string, 0, len(subs))
+				for _, s := range subs {
 					p := j.path + `\` + s.name
 					c, o := pl.classify(p)
-					next[i] = job{0, p, c, o}
+					if all || c == Yours || c == Protected && leadsHome(p) {
+						next = append(next, job{0, p, c, o})
+						names = append(names, s.name)
+					}
 				}
 				mu.Lock()
 				for i := range next {
-					x.dirs = append(x.dirs, dirEnt{j.id, subs[i].name, next[i].class, next[i].one})
+					x.dirs = append(x.dirs, dirEnt{j.id, names[i], next[i].class, next[i].one})
 					next[i].id = int32(len(x.dirs) - 1)
 				}
 				stack = append(stack, next...)
